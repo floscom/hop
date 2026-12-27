@@ -1,0 +1,8 @@
+build/
+dist/
+.DS_Store
+xcuserdata/
+*.xcuserstate
+# The release certificate and any exported update key stay on this Mac.
+signing.env
+*.key
