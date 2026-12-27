@@ -68,7 +68,9 @@ You can add, rename, move and delete bookmarks in Hop, by right-click and drag a
 
 ### Sync between Macs
 
-Turn on **Settings → iCloud → Sync with iCloud Drive** on each Mac to share your settings and the bookmark changes made in Hop. They go into `Hop/Settings.json` in your iCloud Drive. When two Macs change the same thing, the later change wins. Which space is showing, which folders are open and **Open Hop at login** stay per Mac. A Mac that joins takes over the shared settings and adds its own bookmark changes. After another Mac's changes arrive, earlier edits can't be undone.
+Turn on **Settings → iCloud → Sync with iCloud Drive** on each Mac to share your settings and the bookmark changes made in Hop. They go into `Hop/Settings.json` in your iCloud Drive. When two Macs change the same thing, the later change wins. Which space is showing, which folders are open and **Open Hop at login** stay per Mac. With **Show open tabs on my other Macs**, each Mac also gets a list of the others' open tabs below its own; click one to open it. Only addresses that are also in Safari's history are shared, which leaves out private windows. Folders and bookmarks that Safari numbers differently on each Mac are matched by name and place.
+
+A Mac that joins takes over the shared settings and adds its own bookmark changes. After another Mac's changes arrive, earlier edits can't be undone.
 
 ### Looks like macOS
 
@@ -129,7 +131,7 @@ Hop updates itself. It checks GitHub once a day and shows **Update Available…*
 - **Bookmarks and history** are read on your Mac and stay there. Hop never writes to Safari's files.
 - **Suggestions:** what you type in the search goes to Google after a short pause, without cookies. Addresses and searches inside a folder aren't sent. You can turn this off.
 - **GitHub:** Hop asks `gh` for its login, keeps it in memory only and sends it to nobody but GitHub. It only reads, and doesn't store your pull requests or repositories on disk.
-- **iCloud sync:** off by default. When on, the file in your iCloud Drive holds your settings and the titles and addresses you added or changed in Hop.
+- **iCloud sync:** off by default. When on, the file in your iCloud Drive holds your settings and the titles and addresses you added or changed in Hop, plus the names of folders and addresses of bookmarks those changes refer to. With tab sharing on, each Mac's open tabs are there too.
 - **Updates:** once a day Hop fetches the list of releases from GitHub to see whether there's a newer version.
 - **Favicons** are loaded from each site itself, never through an icon service, and cached in `~/Library/Caches/dev.hop.Hop/Favicons`.
 

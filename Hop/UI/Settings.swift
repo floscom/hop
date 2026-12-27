@@ -32,10 +32,13 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var prefs = model.prefs
         @Bindable var sync = model.sync
+        @Bindable var tabSharing = model.tabSharing
         Form {
             Section {
                 Toggle("Sync with iCloud Drive", isOn: $sync.isOn)
+                    .onChange(of: sync.isOn) { model.tabSharing.syncChanged() }
                 if sync.isOn {
+                    Toggle("Show open tabs on my other Macs", isOn: $tabSharing.isOn)
                     LabeledContent("Status") {
                         HStack {
                             status(sync.status == .synced)
@@ -46,7 +49,7 @@ struct SettingsView: View {
             } header: {
                 Text("iCloud")
             } footer: {
-                Text("Shares these settings and your bookmark changes made in Hop with your other Macs, in the Hop folder in iCloud Drive. Turn it on on each Mac.")
+                Text("Shares these settings and your bookmark changes made in Hop with your other Macs, in the Hop folder in iCloud Drive. Turn it on on each Mac. Open tabs are shared only if they're in Safari's history, so private windows stay private.")
                     .foregroundStyle(.secondary)
             }
 

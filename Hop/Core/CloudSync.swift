@@ -92,17 +92,27 @@ final class CloudSync {
         case .document(let d): theirs = d
         case .none: break
         }
-        var next = record()
+        // Matching first: a Mac that joins has to record its own edits under the IDs already in use.
+        var ids = ids
+        ids.match(theirs?.about ?? [:])
+        var next = record(ids)
         if let theirs { next.merge(theirs) }
-        apply(next.state)
+        next.aliases = ids.aliases
+        ids.match(next.about ?? [:])
+        next.aliases = ids.aliases.isEmpty ? nil : ids.aliases
+        apply(next.state, ids)
+        let about = (next.about ?? [:]).merging(ids.about(next.state)) { _, mine in mine }
+        next.about = about.isEmpty ? nil : about
         save(next)
-        guard next != theirs else { return finish(.synced) }
+        var shared = next
+        shared.aliases = nil
+        guard shared != theirs else { return finish(.synced) }
         let file = fileURL
         queue.async { [weak self] in
             var error: String?
             do {
                 try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Self.encode(next).write(to: file, options: .atomic)
+                try Self.encode(shared).write(to: file, options: .atomic)
             } catch let e { error = e.localizedDescription }
             let result = error.map(Status.failed) ?? .synced
             DispatchQueue.main.async {
@@ -123,13 +133,13 @@ final class CloudSync {
     /// Writes down changes made since the last sync, so they keep their time even if Hop quits now.
     func flush() {
         guard isOn, mine != nil, bookmarks.access == .ok else { return }
-        save(record())
+        save(record(ids))
         queue.sync {}
     }
 
-    private func record() -> SyncDocument {
+    private func record(_ ids: SyncIDs) -> SyncDocument {
         var next = mine ?? SyncDocument()
-        next.record(current(), at: mine == nil ? 0 : Date().timeIntervalSince1970)
+        next.record(current(ids), at: mine == nil ? 0 : Date().timeIntervalSince1970)
         return next
     }
 
@@ -148,11 +158,12 @@ final class CloudSync {
 
     // MARK: What's shared
 
-    private var ids: SyncIDs { SyncIDs(favorites: bookmarks.library.favoritesID, menu: bookmarks.menuID) }
+    private var ids: SyncIDs {
+        SyncIDs(favorites: bookmarks.library.favoritesID, menu: bookmarks.menuID, known: bookmarks.safariPrints, aliases: mine?.aliases ?? [:])
+    }
 
     /// Which space is showing and which folders are open stay per Mac.
-    private func current() -> [String: String] {
-        let ids = ids
+    private func current(_ ids: SyncIDs) -> [String: String] {
         var out = ids.entries(for: bookmarks.edits)
         out["pref/mode"] = prefs.mode.rawValue
         out["pref/width"] = String(prefs.width)
@@ -168,9 +179,8 @@ final class CloudSync {
         return out
     }
 
-    private func apply(_ state: [String: String]) {
-        let before = current()
-        guard state != before else { return }
+    private func apply(_ state: [String: String], _ ids: SyncIDs) {
+        let before = current(ids)
         func take<T>(_ key: String, _ path: ReferenceWritableKeyPath<Preferences, T>, _ parse: (String) -> T?) {
             if state[key] != before[key], let value = state[key].flatMap(parse) { prefs[keyPath: path] = value }
         }
@@ -184,7 +194,6 @@ final class CloudSync {
         take("pref/searchEngine", \.searchEngine) { SearchEngine(rawValue: $0) }
         take("pref/showSuggestions", \.showSuggestions) { Bool($0) }
         take("pref/showHistory", \.showHistory) { Bool($0) }
-        let ids = ids
         let hidden = Set(state.keys.filter { $0.hasPrefix("hidden/") }.map { ids.local(String($0.dropFirst("hidden/".count))) })
         if hidden != prefs.hiddenSpaces { prefs.hiddenSpaces = hidden }
         bookmarks.defaultTopCount = prefs.featuredCount

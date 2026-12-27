@@ -296,6 +296,7 @@ final class BookmarkStore {
     // MARK: - Editing (Hop's own layer)
 
     var menuID: String? { safari.menuID }
+    var safariPrints: [String: String] { SyncIDs.prints(safari.roots, favorites: safari.favoritesID, menu: safari.menuID) }
 
     /// Takes over edits made on another Mac. Undo goes, because it would take theirs back too.
     func adopt(_ next: BookmarkEdits) {

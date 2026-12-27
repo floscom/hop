@@ -845,6 +845,62 @@ private struct TabsSection: View {
                 }
             }
         }
+
+        ForEach(model.tabSharing.others) { RemoteTabs(model: model, device: $0) }
+    }
+}
+
+/// Another Mac's open tabs. Closed until clicked.
+private struct RemoteTabs: View {
+    let model: AppModel
+    let device: DeviceTabs
+    @State private var open = false
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 8, weight: .bold))
+                .rotationEffect(.degrees(open ? 90 : 0))
+            Text("On \(device.name)").lineLimit(1)
+            Text("\(device.tabs.count)").foregroundStyle(.tertiary)
+            Spacer()
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(hover ? .primary : .secondary)
+        .padding(.leading, 10)
+        .padding(.top, 8)
+        .frame(height: 30)
+        .contentShape(Rectangle())
+        .onTapGesture { open.toggle() }
+        .hoverTracking($hover)
+
+        if open {
+            ForEach(Array(device.tabs.enumerated()), id: \.offset) { _, tab in
+                RemoteTabRow(model: model, tab: tab)
+            }
+        }
+    }
+}
+
+private struct RemoteTabRow: View {
+    let model: AppModel
+    let tab: SharedTab
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            FaviconView(url: tab.url, size: 16)
+            Text(tab.title).lineLimit(1)
+            Spacer(minLength: 4)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(height: 30)
+        .background(RowBackground(selected: false, hover: hover))
+        .contentShape(Rectangle())
+        .onTapGesture { if let url = URL(string: tab.url) { model.safari.openURL(url) } }
+        .hoverTracking($hover)
     }
 }
 
