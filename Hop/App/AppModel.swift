@@ -13,7 +13,8 @@ final class AppModel {
     let bookmarks = BookmarkStore()
     let safari = SafariController()
     let pulls = PullRequests()
-    @ObservationIgnored lazy var search = SearchModel(safari: safari, store: bookmarks)
+    let repos = Repositories()
+    @ObservationIgnored lazy var search = SearchModel(safari: safari, store: bookmarks, repos: repos)
     let ui = SidebarState()
     let pager = SpacePager()
 
@@ -36,7 +37,7 @@ final class AppModel {
     @ObservationIgnored var isSidebarVisible = false {
         didSet {
             safari.isVisible = isSidebarVisible
-            updatePulls()
+            updateGitHub()
         }
     }
 
@@ -60,7 +61,7 @@ final class AppModel {
 
     func start() {
         bookmarks.defaultTopCount = prefs.featuredCount
-        connectPulls()
+        connectGitHub()
         bookmarks.start()
         safari.learnTitle = { [weak self] title, id in self?.bookmarks.learnTitle(title, for: id) }
         // A later edit makes the undo toast stale.
@@ -71,17 +72,27 @@ final class AppModel {
         safari.start { [weak self] in self?.bookmarks.library ?? .empty }
     }
 
-    // MARK: Pull requests
+    // MARK: GitHub
 
-    /// Shows the user's pull requests as a folder among the bookmarks.
-    func connectPulls() {
+    /// Shows the user's pull requests as a folder among the bookmarks. While that folder is there,
+    /// the search has their repositories too.
+    func connectGitHub() {
         bookmarks.live = LiveFolder(id: PullRequests.folderID, title: "Pull Requests")
         pulls.onChange = { [weak self] list in self?.bookmarks.live?.items = list.map(\.bookmark) }
-        bookmarks.onRebuild = { [weak self] in self?.updatePulls() }
+        bookmarks.onRebuild = { [weak self] in self?.updateGitHub() }
     }
 
-    private func updatePulls() {
-        pulls.isVisible = isSidebarVisible && bookmarks.library.liveFolderID != nil
+    private func updateGitHub() {
+        let isOn = bookmarks.library.liveFolderID != nil
+        pulls.isVisible = isSidebarVisible && isOn
+        repos.isEnabled = isOn
+    }
+
+    /// Asks GitHub for everything again, with the login gh has now.
+    func reloadGitHub() {
+        GitHubLogin.shared.forget()
+        pulls.refresh()
+        repos.refresh(force: true)
     }
 
     // MARK: Split View

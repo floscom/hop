@@ -519,7 +519,7 @@ private struct PullsMenu: View {
     let folder: Bookmark
 
     var body: some View {
-        Button("Refresh") { model.pulls.reload() }
+        Button("Refresh") { model.reloadGitHub() }
         Button("Show on GitHub") { model.safari.openURL(PullRequests.webURL) }
         if !folder.children.isEmpty {
             Button("Open All in Tabs") { for b in folder.children { model.safari.open(b, newTab: true) } }
@@ -557,7 +557,7 @@ private struct PullsNotice: View {
 
     private func card(_ title: String, _ message: String) -> some View {
         Card(symbol: "terminal", title: title, message: message) {
-            Button("Try Again") { model.pulls.reload() }
+            Button("Try Again") { model.reloadGitHub() }
         }
         .padding(.vertical, 4)
     }

@@ -5,6 +5,7 @@ enum SearchItem: Identifiable, Equatable {
     case tab(TrackedTab)
     case bookmark(Bookmark, path: String)
     case folder(Bookmark, path: String)
+    case repository(Repository)
     case openURL(URL)
     case webSearch(String, SearchEngine)
     case suggestion(String, SearchEngine)
@@ -16,6 +17,7 @@ enum SearchItem: Identifiable, Equatable {
         case .tab(let t): "t\(t.uid)"
         case .bookmark(let b, _): "b\(b.id)"
         case .folder(let b, _): "f\(b.id)"
+        case .repository(let r): "r\(r.fullName)"
         case .openURL(let u): "u\(u.absoluteString)"
         case .webSearch(let q, _): "s\(q)"
         case .suggestion(let s, _): "g\(s)"
@@ -28,6 +30,7 @@ enum SearchItem: Identifiable, Equatable {
         switch self {
         case .tab: "Open Tabs"
         case .bookmark, .folder: "Bookmarks"
+        case .repository: "Repositories"
         case .suggestion: "Google Suggestions"
         case .history: "History"
         case .openURL, .webSearch, .newTab: ""
@@ -35,7 +38,7 @@ enum SearchItem: Identifiable, Equatable {
     }
 }
 
-/// Spotlight-style search over open tabs, bookmarks and history, with folder browsing and web search suggestions.
+/// Spotlight-style search over open tabs, bookmarks, GitHub repositories and history, with folder browsing and web search suggestions.
 @MainActor
 @Observable
 final class SearchModel {
@@ -58,6 +61,7 @@ final class SearchModel {
 
     @ObservationIgnored private let safari: SafariController
     @ObservationIgnored private let store: BookmarkStore
+    @ObservationIgnored private let repos: Repositories
     @ObservationIgnored let history = SafariHistory()
     @ObservationIgnored let suggestions = SearchSuggestions()
     @ObservationIgnored private let prefs = Preferences.shared
@@ -66,15 +70,18 @@ final class SearchModel {
     @ObservationIgnored private var indexGeneration = -1
     @ObservationIgnored var onClose: (() -> Void)?
 
-    init(safari: SafariController, store: BookmarkStore) {
+    init(safari: SafariController, store: BookmarkStore, repos: Repositories) {
         self.safari = safari
         self.store = store
+        self.repos = repos
+        repos.onChange = { [weak self] in self?.lateUpdate() }
         history.onChange = { [weak self] in self?.lateUpdate() }
         suggestions.onChange = { [weak self] in self?.lateUpdate() }
     }
 
-    /// Picks up new pages from Safari's history.
-    func refreshHistory() {
+    /// Picks up new pages from Safari's history and new repositories from GitHub.
+    func refreshSources() {
+        repos.refresh()
         if prefs.showHistory { history.refresh() } else { history.clear() }
     }
 
@@ -139,7 +146,7 @@ final class SearchModel {
         }
     }
 
-    /// History or suggestions arrived after the other results: show them, and keep the same item selected.
+    /// History, repositories or suggestions arrived after the other results: show them, and keep the same item selected.
     private func lateUpdate() {
         let selected = results.indices.contains(selection) ? results[selection].id : nil
         recompute()
@@ -192,19 +199,20 @@ final class SearchModel {
             bmHits.sort { $0.1 > $1.1 }
             let topTabs = tabHits.prefix(6).map(\.0)
             let bookmarks = bmHits.prefix(24).map(\.0)
+            let repoHits = repos.matches(lower, limit: 5, except: Self.keys(of: topTabs + bookmarks))
+            let topRepos = repoHits.map { SearchItem.repository($0.repo) }
             // The section holding the best match comes first (like Spotlight's top hit).
-            if (bmHits.first?.1 ?? .min) > (tabHits.first?.1 ?? .min) {
-                items += bookmarks.prefix(4) + topTabs
-            } else {
-                items += topTabs + bookmarks.prefix(4)
-            }
+            let sections = [(topTabs, tabHits.first?.1), (Array(bookmarks.prefix(4)), bmHits.first?.1), (topRepos, repoHits.first?.score)]
+            items += sections.enumerated()
+                .sorted { ($0.element.1 ?? .min, $1.offset) > ($1.element.1 ?? .min, $0.offset) }
+                .flatMap(\.element.0)
 
-            // When no tab, bookmark or address fits, ↩ searches the web rather than opening an old page.
+            // When no tab, bookmark, repository or address fits, ↩ searches the web rather than opening an old page.
             let web = SearchItem.webSearch(q, prefs.searchEngine)
             let webFirst = items.isEmpty
             if webFirst { items.append(web) }
             if prefs.showHistory {
-                items += history.matches(q, limit: webFirst ? 3 : 2, except: Self.keys(of: topTabs + bookmarks)).map { .history($0) }
+                items += history.matches(q, limit: webFirst ? 3 : 2, except: Self.keys(of: topTabs + bookmarks + topRepos)).map { .history($0) }
             }
             if !webFirst { items.append(web) }
             items += suggestions.items.filter { $0.lowercased() != lower }.prefix(5).map { .suggestion($0, prefs.searchEngine) }
@@ -220,19 +228,21 @@ final class SearchModel {
         selection = min(selection, max(0, items.count - 1))
     }
 
-    /// Pages already in the list as a tab or bookmark (`URLKey.full`).
+    /// Pages already in the list as a tab, bookmark or repository (`URLKey.full`).
     private static func keys(of items: [SearchItem]) -> Set<String> {
         Set(items.compactMap { item in
             switch item {
             case .tab(let t): URLKey(t.url)?.full
             case .bookmark(let b, _): b.key?.full
+            case .repository(let r): r.key
             default: nil
             }
         })
     }
 
     /// Simple, fast relevance: every word must appear in the title or URL; prefixes score higher.
-    static func score(_ query: String, title: String, url: String) -> Int? {
+    /// `loose` also takes words whose letters are only in the title in the same order.
+    static func score(_ query: String, title: String, url: String, loose: Bool = true) -> Int? {
         var total = 0
         for word in query.split(separator: " ") {
             let w = String(word)
@@ -241,7 +251,7 @@ final class SearchModel {
             else if title.contains(w) { total += 50 }
             else if url.contains("://" + w) || url.contains("://www." + w) || url.contains("." + w) { total += 45 }
             else if url.contains(w) { total += 25 }
-            else if fuzzy(w, in: title) { total += 10 }
+            else if loose, fuzzy(w, in: title) { total += 10 }
             else { return nil }
         }
         return total - min(title.count, 60) / 6
@@ -277,6 +287,8 @@ final class SearchModel {
             open(url, alternate: alternate)
         case .history(let page):
             if let url = URL(string: page.url) { open(url, alternate: alternate) }
+        case .repository(let repo):
+            if let url = URL(string: repo.url) { open(url, alternate: alternate) }
         case .webSearch(let q, let engine), .suggestion(let q, let engine):
             if let url = engine.url(for: q) { open(url, alternate: alternate) }
         case .newTab:

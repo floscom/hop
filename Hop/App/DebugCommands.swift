@@ -100,7 +100,7 @@ enum DebugCommands {
             log.info("ids favorites=\(lib.favoritesID ?? "-", privacy: .public)")
         case "pulls":
             let p = AppModel.shared.pulls
-            log.info("pulls: state=\(String(describing: p.state), privacy: .public) count=\(p.byID.count) visible=\(p.isVisible) safariInFront=\(p.safariInFront) loading=\(p.isLoading)")
+            log.info("pulls: state=\(String(describing: p.state), privacy: .public) count=\(p.byID.count) visible=\(p.isVisible) safariInFront=\(p.safariInFront) loading=\(p.isLoading) repos=\(AppModel.shared.repos.items.count)")
             if arg == "refresh" { p.refresh() }
         case "state":
             let m = AppModel.shared

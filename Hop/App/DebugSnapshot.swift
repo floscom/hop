@@ -91,6 +91,12 @@ enum DebugSnapshot {
             ("https://news.ycombinator.com/item?id=42", "Show HN: A sidebar for Safari", 2, 1),
             ("https://en.wikipedia.org/wiki/Developer", "Developer - Wikipedia", 20, 2),
         ].compactMap { HistoryPage(url: $0.0, title: $0.1, lastVisit: Date(timeIntervalSinceNow: -$0.2 * 86400), visits: $0.3) })
+        model.repos.injectForSnapshot([
+            Repository(fullName: "me/dev-tools", about: "Scripts for my Mac", url: "https://github.com/me/dev-tools"),
+            Repository(fullName: "apple/swift", about: "The Swift Programming Language", url: "https://github.com/apple/swift"),
+            Repository(fullName: "me/sidebar", about: nil, url: "https://github.com/me/sidebar"),
+            Repository(fullName: "acme/dev", about: "Everything a new developer at Acme needs on their first day, from accounts to the office Wi-Fi", url: "https://github.com/acme/dev"),
+        ].compactMap { $0 })
         model.search.suggestions.injectForSnapshot(["dev", "devolo", "developer", "devil wears prada", "dev tools", "devops"], for: "dev")
         model.search.suggestions.injectForSnapshot(["sidebar for safari", "sidebar css", "sidebar"], for: "sidebar")
 
@@ -169,7 +175,7 @@ enum DebugSnapshot {
             let expanded = model.prefs.expandedFolders
             defer { model.prefs.expandedFolders = expanded }
             model.prefs.expandedFolders = [PullRequests.folderID]
-            model.connectPulls()
+            model.connectGitHub()
             let titles = ["Keep the sidebar open while a menu is showing", "Fix login", "Add dark mode to the settings window", "Try a new layout",
                           "Update dependencies", "Faster search", "Correct typo in README", "Export bookmarks"]
             model.pulls.injectForSnapshot(PullRequest.Status.allCases.enumerated().map { i, status in
@@ -198,6 +204,18 @@ enum DebugSnapshot {
                 lines.append("\(attempt): \(model.pulls.state), \(model.pulls.byID.count) pull requests in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
             }
             render(SidebarView(model: model), size: CGSize(width: 260, height: 560), name: "pulls-live", dark: false)
+
+            // Off and on again drops the sample repositories and loads the real ones.
+            model.repos.isEnabled = false
+            let start = Date()
+            model.repos.isEnabled = true
+            while model.repos.isLoading, Date().timeIntervalSince(start) < 30 { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            let repos = model.repos.items
+            lines.append("repositories: \(repos.count) of \(Set(repos.map(\.owner)).count) owners in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+            var first = 0
+            let searching = Date()
+            for repo in repos where model.repos.matches(repo.fullName.lowercased(), limit: 5, except: []).first?.repo == repo { first += 1 }
+            lines.append("found first by full name: \(first) of \(repos.count), \(Int(Date().timeIntervalSince(searching) * 1_000_000) / max(1, repos.count)) µs per search")
             try? lines.joined(separator: "\n").write(toFile: dir + "/github.txt", atomically: true, encoding: .utf8)
         }
 

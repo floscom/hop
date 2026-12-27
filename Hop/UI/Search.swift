@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The ⌘T panel: a Spotlight-style search over tabs, bookmarks, history and web search suggestions.
+/// The ⌘T panel: a Spotlight-style search over tabs, bookmarks, GitHub repositories, history and web search suggestions.
 @MainActor
 final class SearchController: NSObject, NSWindowDelegate {
     private let model: AppModel
@@ -43,7 +43,7 @@ final class SearchController: NSObject, NSWindowDelegate {
 
     func show(editing tab: TrackedTab?) {
         model.safari.refresh()
-        search.refreshHistory()
+        search.refreshSources()
         search.reset(editing: tab)
         place()
         panel.makeKeyAndOrderFront(nil)
@@ -137,6 +137,13 @@ final class SearchController: NSObject, NSWindowDelegate {
         search.history.onChange?()
         print("probe late result keeps selection=\(search.results[search.selection].id == chosen) results=\(search.results.count)")
         search.history.injectForSnapshot(pages)
+        // A repository that's open in a tab is only listed as that tab.
+        for q in ["swift", "apple/swift", "me/dev", "sidebar"] {
+            search.query = q
+            print("probe '\(q)' first=\(search.results.first?.id.prefix(1) ?? "-") repositories=\(search.results.filter { $0.section == "Repositories" }.map(\.id))")
+        }
+        step("sidebar again")
+        while case let item = search.results[search.selection], item.section != "Google Suggestions" { search.move(1) }
         let field = Self.findField(in: panel.contentView)
         if let field, let editor = field.currentEditor() as? NSTextView {
             _ = field.delegate?.control?(field, textView: editor, doCommandBy: #selector(NSResponder.insertTab(_:)))
@@ -307,6 +314,7 @@ private struct ResultRow: View {
         case .tab(let t): FaviconView(url: t.url, size: 18)
         case .bookmark(let b, _): FaviconView(url: b.urlString, size: 18)
         case .folder: Image(systemName: "folder").font(.system(size: 15)).foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+        case .repository: Image(systemName: "book.closed").font(.system(size: 15)).foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         case .openURL: Image(systemName: "globe").font(.system(size: 15)).foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         case .history: Image(systemName: "clock").font(.system(size: 15)).foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
         case .webSearch, .suggestion: Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
@@ -318,6 +326,7 @@ private struct ResultRow: View {
         switch item {
         case .tab(let t): t.displayTitle
         case .bookmark(let b, _), .folder(let b, _): b.title
+        case .repository(let r): r.name
         case .openURL(let u): u.absoluteString
         case .webSearch(let q, let e): "Search \(e.name) for “\(q)”"
         case .suggestion(let s, _): s
@@ -331,6 +340,7 @@ private struct ResultRow: View {
         case .tab(let t): t.url.displayHost
         case .bookmark(let b, let path): path.isEmpty ? b.host : "\(b.host) · \(path)"
         case .folder(let b, let path): path.isEmpty ? "\(b.children.count) items" : path
+        case .repository(let r): r.about.isEmpty ? r.owner : "\(r.owner) · \(r.about)"
         case .history(let p): "\(p.url.displayHost) · \(p.lastVisit.formatted(.relative(presentation: .named)))"
         default: nil
         }
@@ -340,7 +350,7 @@ private struct ResultRow: View {
         switch item {
         case .tab: "Switch to Tab ↩"
         case .folder: "Open Folder ⇥"
-        case .bookmark, .history: "Open ↩"
+        case .bookmark, .repository, .history: "Open ↩"
         case .suggestion: "Complete ⇥  Search ↩"
         case .openURL, .webSearch, .newTab: "↩"
         }

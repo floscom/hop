@@ -44,7 +44,6 @@ final class PullRequests {
     @ObservationIgnored var safariInFront = false { didSet { if safariInFront != oldValue { schedule() } } }
 
     @ObservationIgnored private var items: [PullRequest] = []
-    @ObservationIgnored private var token: String?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private(set) var isLoading = false
     @ObservationIgnored private var lastLoad = Date.distantPast
@@ -65,12 +64,6 @@ final class PullRequests {
         timer = t
     }
 
-    /// Asks GitHub now, with the login gh has now (the user may have switched accounts).
-    func reload() {
-        token = nil
-        refresh()
-    }
-
     func refresh() {
         guard !isLoading else { return }
         isLoading = true
@@ -86,13 +79,12 @@ final class PullRequests {
     private func load() async {
         retryIn = nil
         do {
-            let answer = try await fetch()
+            let answer = try await GitHubLogin.shared.use { try await GitHub.pullRequests(token: $0) }
             login = answer.login
             apply(.ready, answer.pulls)
         } catch GitHub.Failure.noCLI {
             apply(.noCLI, [])
         } catch GitHub.Failure.signedOut {
-            token = nil
             apply(.signedOut, [])
         } catch {
             // Keep showing the last list; it's still the best guess.
@@ -100,18 +92,6 @@ final class PullRequests {
             if case GitHub.Failure.refused(_, let wait) = error { retryIn = max(300, wait ?? 0) } else { retryIn = 30 }
             log.error("GitHub: \(String(describing: error), privacy: .public)")
         }
-    }
-
-    private func fetch() async throws -> GitHub.Answer {
-        if let token {
-            do { return try await GitHub.pullRequests(token: token) } catch GitHub.Failure.signedOut {
-                // The token was replaced or has expired: gh has the current one.
-            }
-        }
-        let fresh = try await GitHub.cliToken()
-        let answer = try await GitHub.pullRequests(token: fresh)
-        token = fresh
-        return answer
     }
 
     private func apply(_ newState: State, _ list: [PullRequest]) {
@@ -126,6 +106,30 @@ final class PullRequests {
     #if DEBUG
     func injectForSnapshot(_ list: [PullRequest], state: State = .ready) { apply(state, list) }
     #endif
+}
+
+/// Keeps the login of `gh` in memory between requests.
+@MainActor
+final class GitHubLogin {
+    static let shared = GitHubLogin()
+    private var token: String?
+
+    /// Asks gh again next time (the user may have switched accounts).
+    func forget() { token = nil }
+
+    /// Runs `request` with the token, and once more with a new one if GitHub no longer accepts it.
+    func use<T: Sendable>(_ request: @Sendable (String) async throws -> T) async throws -> T {
+        if let token {
+            do { return try await request(token) } catch GitHub.Failure.signedOut {
+                // The token was replaced or has expired: gh has the current one.
+                if self.token == token { self.token = nil }
+            }
+        }
+        let fresh = try await GitHub.cliToken()
+        let answer = try await request(fresh)
+        token = fresh
+        return answer
+    }
 }
 
 /// Reads from GitHub with the login of its `gh` command line tool. Hop never changes anything there.
@@ -164,16 +168,22 @@ enum GitHub {
     }()
 
     static func pullRequests(token: String) async throws -> Answer {
+        try parse(await send(query, token: token))
+    }
+
+    /// Runs a GraphQL query and returns GitHub's answer.
+    static func send(_ query: String, variables: [String: String] = [:], token: String) async throws -> Data {
+        struct Body: Encodable { let query: String, variables: [String: String] }
         var request = URLRequest(url: URL(string: "https://api.github.com/graphql")!)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("macOS app", forHTTPHeaderField: "User-Agent")
-        request.httpBody = try JSONEncoder().encode(["query": query])
+        request.httpBody = try JSONEncoder().encode(Body(query: query, variables: variables))
         let (data, response) = try await session.data(for: request)
         let http = response as? HTTPURLResponse
         switch http?.statusCode ?? 0 {
-        case 200: return try parse(data)
+        case 200: return data
         case 401: throw Failure.signedOut
         case let code: throw Failure.refused(status: code, retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init))
         }

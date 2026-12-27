@@ -99,7 +99,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Show my pull requests", isOn: Binding(
+                Toggle("Show my pull requests and repositories", isOn: Binding(
                     get: { model.bookmarks.library.liveFolderID != nil },
                     set: { on in if on { model.bookmarks.restoreLiveFolder() } else { model.bookmarks.delete([PullRequests.folderID]) } }
                 ))
@@ -114,7 +114,7 @@ struct SettingsView: View {
             } header: {
                 Text("GitHub")
             } footer: {
-                Text("A sidebar folder with your open pull requests and the ones waiting for your review. Hop uses the login of the GitHub command line tool (gh) and never changes anything on GitHub.")
+                Text("Your open pull requests and the ones waiting for your review get a sidebar folder, and the ⌘T search finds your repositories. Hop uses the login of the GitHub command line tool (gh) and never changes anything on GitHub.")
                     .foregroundStyle(.secondary)
             }
 

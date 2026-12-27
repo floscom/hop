@@ -35,18 +35,21 @@ Hop is for people who liked Arc's sidebar but want to browse in Safari, so bookm
 Press ⌘T while Safari is in front.
 
 - Searches open tabs, all bookmarks and Safari's history. You can also type an address or a web search.
+- **Your GitHub repositories** open straight from the search: type a name, or `owner/name` (see [GitHub](#github)).
 - **Google suggestions** complete your search as you type. Your search engine can be Google, DuckDuckGo, Bing, Ecosia, Kagi, Startpage or Brave.
-- ↩ opens a tab, bookmark or address if one fits, and searches the web otherwise. It never opens an old history page unless you select it.
+- ↩ opens a tab, bookmark, repository or address if one fits, and searches the web otherwise. It never opens an old history page unless you select it.
 - Tab or ↩ on a folder browses into it.
 - Click the address at the top of the sidebar to edit the current tab's URL.
 
 History and suggestions can each be turned off in Settings.
 
-### Pull requests
+### GitHub
 
-Your open GitHub pull requests, and the ones waiting for your review, in a folder that fills itself. Each one shows its repository, number and state: review requested, checks failed, changes requested, draft, checks running, approved or checks passed. Clicking one works like a bookmark, and ⌘T finds them too.
+Your open pull requests, and the ones waiting for your review, in a folder that fills itself. Each one shows its repository, number and state: review requested, checks failed, changes requested, draft, checks running, approved or checks passed. Clicking one works like a bookmark, and ⌘T finds them too.
 
-It needs the GitHub command line tool, signed in:
+⌘T also finds your repositories: your own, the ones shared with you and those of your organizations. Turn both off in Settings, or by deleting the folder.
+
+This needs the GitHub command line tool, signed in:
 
 ```sh
 brew install gh
@@ -119,7 +122,7 @@ Hop updates itself. It checks GitHub once a day and shows **Update Available…*
 
 - **Bookmarks and history** are read on your Mac and stay there. Hop never writes to Safari's files.
 - **Suggestions:** what you type in the search goes to Google after a short pause, without cookies. Addresses and searches inside a folder aren't sent. You can turn this off.
-- **GitHub:** Hop asks `gh` for its login, keeps it in memory only and sends it to nobody but GitHub. It only reads, and doesn't store the list on disk.
+- **GitHub:** Hop asks `gh` for its login, keeps it in memory only and sends it to nobody but GitHub. It only reads, and doesn't store your pull requests or repositories on disk.
 - **Updates:** once a day Hop fetches the list of releases from GitHub to see whether there's a newer version.
 - **Favicons** are loaded from each site itself, never through an icon service, and cached in `~/Library/Caches/dev.hop.Hop/Favicons`.
 
@@ -138,6 +141,7 @@ Safari has no bookmarks API for extensions, so Hop reads `~/Library/Safari/Bookm
 - **Learned redirects:** Hop learns where a bookmark lands after a redirect (`gmail.com` → `mail.google.com/mail`), so an open tab is reused instead of opening a duplicate.
 - **History:** the latest 5,000 pages from Safari's `History.db`, read-only, when you open the search and the file has changed.
 - **Pull requests:** fetched every minute while Safari is in front, every 5 minutes otherwise, and never while the sidebar is hidden.
+- **Repositories:** up to 1,000, the last pushed to first. Loaded when Hop starts, and again when you open the search and the list is more than 5 minutes old.
 
 ## Development
 
@@ -156,12 +160,12 @@ make clean     # remove build/
 
 ```
 Hop/App      entry point, AppDelegate (menu bar, hot keys), AppModel, debug helpers
-Hop/Core     preferences, updates, URL matching, favicons, Carbon hot keys, search ranking, Google suggestions, bookmark edits layer, GitHub pull requests
+Hop/Core     preferences, updates, URL matching, favicons, Carbon hot keys, search ranking, Google suggestions, bookmark edits layer, GitHub pull requests and repositories
 Hop/Safari   Bookmarks.plist parser + watcher + edit store, history reader, Apple Event toolkit, Safari bridge, tab tracker
 Hop/UI       sidebar panel and views (space pager, drag and drop), edge indicator, ⌘T search panel, bookmark editor, settings
 ```
 
-Debug builds also accept `HOP_SNAPSHOT=<dir>`, which renders the UI with sample data to PNGs (add `HOP_PROBE=github` to read your real pull requests), and a `dev.hop.debug` distributed notification for scripted testing (see `Hop/App/DebugCommands.swift`).
+Debug builds also accept `HOP_SNAPSHOT=<dir>`, which renders the UI with sample data to PNGs (add `HOP_PROBE=github` to read your real pull requests and repositories), and a `dev.hop.debug` distributed notification for scripted testing (see `Hop/App/DebugCommands.swift`).
 
 ## License
 
