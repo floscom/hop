@@ -12,6 +12,7 @@ final class AppModel {
     let prefs = Preferences.shared
     let bookmarks = BookmarkStore()
     let safari = SafariController()
+    @ObservationIgnored lazy var sync = CloudSync(prefs: prefs, bookmarks: bookmarks)
     let pulls = PullRequests()
     let repos = Repositories()
     @ObservationIgnored lazy var search = SearchModel(safari: safari, store: bookmarks, repos: repos)
@@ -63,6 +64,7 @@ final class AppModel {
         bookmarks.defaultTopCount = prefs.featuredCount
         connectGitHub()
         bookmarks.start()
+        sync.start()
         safari.learnTitle = { [weak self] title, id in self?.bookmarks.learnTitle(title, for: id) }
         // A later edit makes the undo toast stale.
         bookmarks.onCommit = { [weak self] name in

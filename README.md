@@ -60,11 +60,15 @@ gh auth login
 
 Hop reads your bookmarks from Safari and reloads them when they change, so what iCloud syncs from your iPhone shows up in the sidebar. A bookmark Safari saved without a name gets its page title once you've opened it.
 
-You can add, rename, move and delete bookmarks in Hop, by right-click and drag and drop, or in the bookmark editor (gear menu → **Edit Bookmarks…**) with search, multi-select, undo and a list of deleted items. **These edits stay on your Mac** (see [Limits](#limits)).
+You can add, rename, move and delete bookmarks in Hop, by right-click and drag and drop, or in the bookmark editor (gear menu → **Edit Bookmarks…**) with search, multi-select, undo and a list of deleted items. **These edits don't change Safari's bookmarks** (see [Limits](#limits)).
 
 <p align="center">
   <img src="docs/screenshots/bookmark-editor.jpg" width="700" alt="The bookmark editor window">
 </p>
+
+### Sync between Macs
+
+Turn on **Settings → iCloud → Sync with iCloud Drive** on each Mac to share your settings and the bookmark changes made in Hop. They go into `Hop/Settings.json` in your iCloud Drive. When two Macs change the same thing, the later change wins. Which space is showing, which folders are open and **Open Hop at login** stay per Mac. A Mac that joins takes over the shared settings and adds its own bookmark changes. After another Mac's changes arrive, earlier edits can't be undone.
 
 ### Looks like macOS
 
@@ -125,12 +129,13 @@ Hop updates itself. It checks GitHub once a day and shows **Update Available…*
 - **Bookmarks and history** are read on your Mac and stay there. Hop never writes to Safari's files.
 - **Suggestions:** what you type in the search goes to Google after a short pause, without cookies. Addresses and searches inside a folder aren't sent. You can turn this off.
 - **GitHub:** Hop asks `gh` for its login, keeps it in memory only and sends it to nobody but GitHub. It only reads, and doesn't store your pull requests or repositories on disk.
+- **iCloud sync:** off by default. When on, the file in your iCloud Drive holds your settings and the titles and addresses you added or changed in Hop.
 - **Updates:** once a day Hop fetches the list of releases from GitHub to see whether there's a newer version.
 - **Favicons** are loaded from each site itself, never through an icon service, and cached in `~/Library/Caches/dev.hop.Hop/Favicons`.
 
 ## Limits
 
-- **Bookmark edits stay on this Mac.** Safari syncs bookmarks through iCloud, and a change made by another app would never get there, so bookmarks could duplicate or vanish on your other devices. Hop keeps your edits in `~/Library/Application Support/Hop/BookmarkEdits.json` and layers them on top of Safari's bookmarks. Safari and your iPhone keep Safari's version. **Settings → Bookmarks → Reset** undoes all Hop edits.
+- **Bookmark edits stay in Hop.** Safari syncs bookmarks through iCloud, and a change made by another app would never get there, so bookmarks could duplicate or vanish on your other devices. Hop keeps your edits in `~/Library/Application Support/Hop/BookmarkEdits.json` and layers them on top of Safari's bookmarks. Safari and your iPhone keep Safari's version; other Macs get your edits through [Sync between Macs](#sync-between-macs). **Settings → Bookmarks → Reset** undoes all Hop edits.
 - **Split View** uses separate Safari windows, because Safari has no split view inside one window.
 - **Tab groups:** Safari only exposes the tabs of each window's current tab group.
 

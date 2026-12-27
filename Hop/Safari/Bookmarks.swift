@@ -295,6 +295,17 @@ final class BookmarkStore {
 
     // MARK: - Editing (Hop's own layer)
 
+    var menuID: String? { safari.menuID }
+
+    /// Takes over edits made on another Mac. Undo goes, because it would take theirs back too.
+    func adopt(_ next: BookmarkEdits) {
+        guard next != edits else { return }
+        edits = next
+        undoManager.removeAllActions()
+        rebuild()
+        save()
+    }
+
     func isHopItem(_ id: String) -> Bool { edits.created[id] != nil }
 
     /// True for a Safari bookmark that Safari never gave a name (Hop names it after the page).

@@ -31,7 +31,25 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var prefs = model.prefs
+        @Bindable var sync = model.sync
         Form {
+            Section {
+                Toggle("Sync with iCloud Drive", isOn: $sync.isOn)
+                if sync.isOn {
+                    LabeledContent("Status") {
+                        HStack {
+                            status(sync.status == .synced)
+                            Text(syncStatus)
+                        }
+                    }
+                }
+            } header: {
+                Text("iCloud")
+            } footer: {
+                Text("Shares these settings and your bookmark changes made in Hop with your other Macs, in the Hop folder in iCloud Drive. Turn it on on each Mac.")
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Sidebar") {
                 Picker("Mode", selection: $prefs.mode) {
                     ForEach(Preferences.SidebarMode.allCases) { Text($0.label).tag($0) }
@@ -79,7 +97,7 @@ struct SettingsView: View {
             } header: {
                 Text("Bookmarks")
             } footer: {
-                Text("Bookmarks you add, rename, move or delete in Hop stay on this Mac. Hop never changes Safari's own bookmarks, so iCloud and your other devices keep Safari's version.")
+                Text("Bookmarks you add, rename, move or delete in Hop don't change Safari's own bookmarks, so Safari and your iPhone keep Safari's version.")
                     .foregroundStyle(.secondary)
             }
 
@@ -151,6 +169,16 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .frame(minHeight: 520)
+    }
+
+    private var syncStatus: String {
+        switch model.sync.status {
+        case .off, .waiting: "Syncing…"
+        case .synced: "Up to date"
+        case .noICloudDrive: "iCloud Drive is off"
+        case .newerVersion: "Update Hop on this Mac"
+        case .failed(let why): why
+        }
     }
 
     private var account: String {
